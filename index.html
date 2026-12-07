@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fahmi AI — KEY Admin</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#e5e7eb;font:15px system-ui}
+main{max-width:900px;margin:30px auto;padding:16px}.card{background:#111c2e;border:1px solid #26364d;border-radius:16px;padding:18px;margin:14px 0}
+h1{margin:0 0 4px}.muted{color:#9ca3af;font-size:13px}label{display:block;margin:12px 0 6px}
+input,select,button{font:inherit;border-radius:10px;padding:11px;border:1px solid #34445c;background:#0b1220;color:#fff;width:100%}
+button{background:#2563eb;border:0;font-weight:700;margin-top:12px;cursor:pointer}
+.row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.stats{display:flex;gap:10px;flex-wrap:wrap}.stat{background:#0b1220;padding:12px;border-radius:10px;min-width:110px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1220;padding:12px;border-radius:10px;max-height:320px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:9px;border-bottom:1px solid #26364d}
+.badge{padding:3px 8px;border-radius:99px;background:#26364d}.danger{background:#991b1b}
+@media(max-width:600px){.row{grid-template-columns:1fr}main{margin:8px auto}}
+</style></head>
+<body><main>
+<h1>🔑 Fahmi AI</h1><div class="muted">Admin dashboard · One-time activation keys</div>
+<section class="card">
+<h3>Admin access</h3>
+<label>ADMIN TOKEN</label><input id="token" type="password" placeholder="Masukkan ADMIN_TOKEN">
+<button onclick="loadDashboard()">Masuk / Muat dashboard</button>
+<div class="muted">Token admin hanya untuk dashboard. Jangan pernah ditanam di APK.</div>
+</section>
+<section class="card">
+<h3>Generate KEY</h3>
+<div class="row">
+<div><label>Jumlah</label><input id="count" type="number" min="1" max="500" value="50"></div>
+<div><label>Prefix</label><input id="prefix" value="FAHMI" maxlength="12"></div>
+<div><label>Panjang kode acak</label><input id="length" type="number" min="16" max="48" value="24"></div>
+</div>
+<button onclick="generate()">Generate KEY</button>
+<div class="muted">Plaintext KEY hanya ditampilkan satu kali. Simpan atau unduh segera.</div>
+<div id="generated"></div>
+</section>
+<section class="card">
+<h3>Ringkasan KEY</h3><div id="stats" class="stats muted">Login admin untuk melihat data.</div>
+<h3>Daftar terbaru</h3><div style="overflow:auto"><table><thead><tr><th>ID</th><th>Status</th><th>Dibuat</th><th>Digunakan</th><th>Aksi</th></tr></thead><tbody id="list"></tbody></table></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const auth=()=>({Authorization:"Bearer "+$("token").value,"Content-Type":"application/json"});
+async function api(url,opts={}){const r=await fetch(url,{...opts,headers:{...auth(),...(opts.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.error||"Permintaan gagal");return d}
+async function loadDashboard(){try{const d=await api("/api/admin/keys");$("stats").innerHTML=(d.counts||[]).map(x=>`<div class="stat"><b>${x.count}</b><br>${x.status}</div>`).join("")||"Belum ada KEY";$("list").innerHTML=d.keys.map(k=>`<tr><td>${k.id}</td><td><span class="badge">${k.status}</span></td><td>${new Date(k.createdAt).toLocaleString()}</td><td>${k.usedAt?new Date(k.usedAt).toLocaleString():"—"}</td><td>${k.status==="UNUSED"?`<button class="danger" onclick="revoke(${k.id})">Cabut</button>`:"—"}</td></tr>`).join("");}catch(e){alert(e.message)}}
+async function generate(){try{const d=await api("/api/admin/keys/generate",{method:"POST",body:JSON.stringify({count:Number($("count").value),prefix:$("prefix").value,length:Number($("length").value)})});const content=d.keys.join("\\n");$("generated").innerHTML=`<p>${d.message}</p><pre id="keys">${content}</pre><button onclick="copyKeys()">Salin semua KEY</button><button onclick="downloadKeys()">Unduh TXT</button>`;window.currentKeys=content;await loadDashboard();}catch(e){alert(e.message)}}
+function copyKeys(){navigator.clipboard.writeText(window.currentKeys||"").then(()=>alert("KEY disalin."))}
+function downloadKeys(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([window.currentKeys||""],{type:"text/plain"}));a.download="fahmi-one-time-keys.txt";a.click();URL.revokeObjectURL(a.href)}
+async function revoke(id){if(!confirm("Cabut KEY #"+id+"?"))return;try{await api(`/api/admin/keys/${id}/revoke`,{method:"POST"});await loadDashboard()}catch(e){alert(e.message)}}
+</script></body></html>
